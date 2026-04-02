@@ -12,7 +12,7 @@ This test suite covers:
 
 import asyncio
 import logging
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import numpy as np
 import pytest
@@ -835,6 +835,65 @@ class TestMCPToolsIntegration:
             "validation_tests": validation_tests,
             "validation_success_rate": validation_success_rate,
         }
+
+    async def test_sma_analysis_tool_registration_and_call(
+        self, mock_mcp, mock_context
+    ):
+        """Test that the SMA analysis tool is registered and callable via FastMCP Client.
+
+        Verifies:
+        - Tool is registered with the correct name 'technical_get_sma_analysis'
+        - Tool is callable and returns expected response structure
+        - Response includes expected keys: ticker, period, sma_value, current_price, status
+        """
+        from maverick_mcp.api.routers.technical import get_sma_analysis
+
+        mcp = mock_mcp
+        tool_name = "technical_get_sma_analysis"
+
+        mcp.tool(name=tool_name)(get_sma_analysis)
+
+        assert tool_name in mcp.tools, f"Tool '{tool_name}' should be registered"
+        assert callable(mcp.tool_functions[tool_name])
+
+        tool_func = mcp.tool_functions[tool_name]
+
+        import numpy as np
+        import pandas as pd
+
+        n = 300
+        rng = np.random.default_rng(42)
+        closes = 150.0 + np.cumsum(rng.normal(0, 0.5, n))
+        idx = pd.date_range("2024-01-01", periods=n, freq="D")
+        mock_df = pd.DataFrame(
+            {
+                "open": closes + rng.normal(0, 0.3, n),
+                "high": closes + abs(rng.normal(0.3, 0.2, n)),
+                "low": closes - abs(rng.normal(0.3, 0.2, n)),
+                "close": closes,
+                "volume": rng.integers(1_000_000, 10_000_000, n),
+            },
+            index=idx,
+        )
+
+        with (
+            patch(
+                "maverick_mcp.api.routers.technical.get_stock_dataframe_async",
+                new_callable=AsyncMock,
+                return_value=mock_df,
+            ),
+            patch("maverick_mcp.api.routers.technical.PerformanceMonitor"),
+        ):
+            result = await tool_func(symbol="AAPL", period=50, days=365)
+
+        assert isinstance(result, dict), "SMA tool should return a dict"
+        assert "status" in result
+        assert "sma_value" in result
+        assert "ticker" in result
+        assert "current_price" in result
+        assert result["status"] == "success"
+        assert isinstance(result["sma_value"], float)
+        assert not np.isnan(result["sma_value"])
 
 
 if __name__ == "__main__":

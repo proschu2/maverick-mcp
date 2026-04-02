@@ -14,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
+import pandas as pd
+
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_access_token
 
@@ -264,6 +266,14 @@ async def _execute_technical_analysis_with_logging(
                 "stochastic": stoch_analysis,
                 "bollinger_bands": bb_analysis,
                 "volume": volume_analysis,
+                "sma": {
+                    "sma_50": float(df["sma_50"].iloc[-1])
+                    if not pd.isna(df["sma_50"].iloc[-1])
+                    else None,
+                    "sma_200": float(df["sma_200"].iloc[-1])
+                    if not pd.isna(df["sma_200"].iloc[-1])
+                    else None,
+                },
             },
             "levels": {
                 "support": sorted(support) if support else [],

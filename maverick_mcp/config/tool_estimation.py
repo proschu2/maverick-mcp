@@ -342,6 +342,14 @@ def _build_default_estimates(config: ToolEstimationConfig) -> dict[str, ToolEsti
             "complexity": ToolComplexity.STANDARD,
             "notes": "RSI interpretation",
         },
+        "technical_get_sma_analysis": {
+            "llm_calls": 0,
+            "total_tokens": 500,
+            "confidence": 0.85,
+            "based_on": EstimationBasis.HEURISTIC,
+            "complexity": ToolComplexity.SIMPLE,
+            "notes": "SMA calculation and comparison",
+        },
         "get_macd_analysis": {
             "llm_calls": 3,
             "total_tokens": 3200,

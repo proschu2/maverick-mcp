@@ -44,6 +44,47 @@ class RSIAnalysisRequest(StrictBaseModel):
     }
 
 
+class SMAAnalysisRequest(StrictBaseModel):
+    """Validation for SMA analysis requests.
+
+    Args:
+        ticker: Stock ticker symbol (e.g., 'AAPL', 'MSFT')
+        period: SMA period in days. Common values: 20 (short-term),
+            50 (medium-term), 200 (long-term). Range: 1-500.
+        days: Number of days of historical data to analyze. Range: 1-3650
+            (max 10 years).
+    """
+
+    ticker: TickerSymbol = Field(..., description="Stock ticker symbol")
+    period: PositiveInt = Field(
+        default=200,
+        ge=1,
+        le=500,
+        description="SMA period (typically 20, 50, or 200)",
+    )
+    days: PositiveInt = Field(
+        default=365,
+        ge=1,
+        le=3650,  # Max 10 years
+        description="Number of days of historical data",
+    )
+
+    @field_validator("ticker")
+    @classmethod
+    def normalize_ticker(cls, v: str) -> str:
+        """Normalize ticker to uppercase."""
+        return TickerValidator.validate_ticker(v)
+
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {"ticker": "AAPL", "period": 200, "days": 365},
+                {"ticker": "MSFT", "period": 50, "days": 90},
+            ]
+        }
+    }
+
+
 class MACDAnalysisRequest(StrictBaseModel):
     """Validation for get_macd_analysis tool."""
 

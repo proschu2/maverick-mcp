@@ -11,6 +11,7 @@ investment advice. Always consult qualified financial professionals.
 """
 
 import asyncio
+import math
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
@@ -100,6 +101,112 @@ async def get_rsi_analysis(
             "Error in RSI analysis",
             exc_info=True,
             extra={"ticker": ticker, "period": period, "error_type": type(e).__name__},
+        )
+        return {"error": str(e), "status": "error"}
+
+
+@with_logging("get_sma_analysis")
+async def get_sma_analysis(
+    symbol: str,
+    period: int = 200,
+    days: int = 365,
+) -> dict[str, Any]:
+    """
+    Get SMA (Simple Moving Average) analysis for a given ticker.
+
+    Calculates the current SMA value for the specified period and returns
+    it alongside the current price and status information.
+
+    Args:
+        symbol: Stock ticker symbol (e.g., 'AAPL', 'MSFT')
+        period: SMA period in days. Common values: 20 (short-term),
+            50 (medium-term), 200 (long-term). Default: 200.
+        days: Number of days of historical data to analyze (default: 365)
+
+    Returns:
+        Dictionary containing SMA analysis with the following keys:
+            - ticker: Stock ticker symbol
+            - period: SMA period used
+            - sma_value: Current SMA value (float or None if insufficient data)
+            - current_price: Current closing price
+            - status: "success" or "insufficient_data" or "error"
+            - last_data_date: Date of the most recent data point
+
+    Examples:
+        >>> import asyncio
+        >>> result = asyncio.run(get_sma_analysis("AAPL", period=200))
+        >>> print(result["sma_value"])
+        185.42
+    """
+    try:
+        from maverick_mcp.core.technical_analysis import calculate_sma
+        from maverick_mcp.validation.technical import SMAAnalysisRequest
+
+        SMAAnalysisRequest(ticker=symbol, period=period, days=days)
+
+        logger.info(
+            "Starting SMA analysis",
+            extra={"ticker": symbol, "period": period, "days": days},
+        )
+
+        with PerformanceMonitor(f"fetch_data_{symbol}"):
+            df = await get_stock_dataframe_async(symbol, days)
+
+        if df is None or df.empty:
+            return {
+                "error": f"Could not fetch data for ticker '{symbol}'",
+                "status": "error",
+            }
+
+        current_price = float(df["close"].iloc[-1])
+        last_data_date = (
+            str(df.index[-1].date())
+            if hasattr(df.index[-1], "date")
+            else str(df.index[-1])
+        )
+
+        sma_col = f"sma_{period}"
+        if sma_col in df.columns:
+            sma_value = df[sma_col].iloc[-1]
+        else:
+            loop = asyncio.get_event_loop()
+            sma_series = await loop.run_in_executor(executor, calculate_sma, df, period)
+            sma_value = sma_series.iloc[-1]
+
+        if sma_value is None or (
+            isinstance(sma_value, float) and math.isnan(sma_value)
+        ):
+            return {
+                "ticker": symbol,
+                "period": period,
+                "sma_value": None,
+                "current_price": current_price,
+                "status": "insufficient_data",
+                "last_data_date": last_data_date,
+            }
+
+        logger.info(
+            "SMA analysis completed successfully",
+            extra={
+                "ticker": symbol,
+                "period": period,
+                "sma_value": float(sma_value),
+            },
+        )
+
+        return {
+            "ticker": symbol,
+            "period": period,
+            "sma_value": float(sma_value),
+            "current_price": current_price,
+            "status": "success",
+            "last_data_date": last_data_date,
+        }
+    except Exception as e:
+        logger.error(
+            "Error in SMA analysis",
+            exc_info=True,
+            extra={"ticker": symbol, "period": period, "error_type": type(e).__name__},
         )
         return {"error": str(e), "status": "error"}
 
