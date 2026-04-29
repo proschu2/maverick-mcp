@@ -319,6 +319,23 @@ exits = (returns < -{momentum_threshold}) | (volume < avg_volume * 0.8)
 # Ensemble Strategy
 # Combines SMA, RSI, and MACD signals
 # Uses voting or weighted average for final signal
+        """,
+    },
+    "all_weather": {
+        "name": "All-Weather Portfolio Rotation",
+        "description": "Dalio-inspired multi-asset portfolio with 200-day SMA trend filter and SGOV cash substitute. Monthly rebalancing with integer shares.",
+        "parameters": {
+            "sma_period": 200,
+            "initial_capital": 100000,
+        },
+        "optimization_ranges": {
+            "sma_period": [100, 150, 200, 250],
+        },
+        "code": """
+# All-Weather Portfolio Strategy (Multi-Asset)
+# Use run_all_weather_backtest tool for execution
+# ETFs below 200-day SMA are replaced with SGOV (short-term treasury)
+# Monthly rebalancing with integer shares
 """,
     },
 }

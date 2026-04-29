@@ -1967,6 +1967,11 @@ vectors = [
     { name = "chromadb" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "testcontainers" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "aiofiles", specifier = ">=24.1.0" },
@@ -2049,6 +2054,9 @@ requires-dist = [
     { name = "yfinance", specifier = ">=0.2.63" },
 ]
 provides-extras = ["dev", "vectors"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "testcontainers", specifier = ">=4.14.1" }]
 
 [[package]]
 name = "mcp"

@@ -45,8 +45,20 @@ def convert_numpy_types(obj: Any) -> Any:
     """
     import pandas as pd
 
-    # Check for numpy integer types (more robust using numpy's type hierarchy)
-    if isinstance(obj, np.integer):
+    # IMPORTANT: Check array/container types FIRST before scalar numpy types,
+    # because isinstance(np.array([...]), np.bool_ | bool) can be True for
+    # arrays of bools, causing "truth value ambiguous" errors downstream.
+    # Handle numpy arrays
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    # Handle pandas Series
+    elif isinstance(obj, pd.Series):
+        return obj.tolist()
+    # Handle pandas DataFrame
+    elif isinstance(obj, pd.DataFrame):
+        return obj.to_dict("records")
+    # Check for numpy integer types
+    elif isinstance(obj, np.integer):
         return int(obj)
     # Check for numpy floating point types
     elif isinstance(obj, np.floating):
@@ -57,17 +69,8 @@ def convert_numpy_types(obj: Any) -> Any:
     # Check for numpy complex types
     elif isinstance(obj, np.complexfloating):
         return complex(obj)
-    # Handle numpy arrays
-    elif isinstance(obj, np.ndarray):
-        return obj.tolist()
-    # Handle pandas Series
-    elif isinstance(obj, pd.Series):
-        return obj.tolist()
-    # Handle pandas DataFrame
-    elif isinstance(obj, pd.DataFrame):
-        return obj.to_dict("records")
-    # Handle NaN/None values
-    elif pd.isna(obj):
+    # Handle NaN/None values (scalar only — pd.isna raises on unhashable types)
+    elif not isinstance(obj, (dict, list, tuple, set)) and pd.isna(obj):
         return None
     # Handle other numpy scalars with .item() method
     elif hasattr(obj, "item") and hasattr(obj, "dtype"):
@@ -1302,3 +1305,77 @@ def setup_backtesting_tools(mcp):
 
         except Exception as e:
             return {"error": f"Ensemble creation failed: {str(e)}"}
+
+    # ============ ALL-WEATHER PORTFOLIO STRATEGY ============
+
+    @mcp.tool()
+    @with_structured_logging(
+        "run_all_weather_backtest", include_performance=True, log_params=True
+    )
+    async def run_all_weather_backtest(
+        ctx: Context,
+        initial_capital: float = 100000.0,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        custom_allocations: str | None = None,
+    ) -> dict[str, Any]:
+        """Run All-Weather portfolio backtest with 200-day SMA trend filter and SGOV substitution.
+
+        Dalio-inspired multi-asset strategy with monthly rebalancing:
+        - ETFs above 200-day SMA: hold at target allocation
+        - ETFs below 200-day SMA: replace with SGOV (short-term treasury)
+        - Integer shares only, no fractional
+
+        Default ETF Universe (Dalio-inspired):
+        - VTI 10%, VEA 10%, VWO 5% (equities)
+        - IEF 40%, TIP 7.5%, IGIL 7.5% (fixed income/inflation)
+        - PDBC 10%, GLDM 10% (commodities/gold)
+        - SGOV as cash substitute (only holds when other ETFs are below 200 SMA)
+
+        Args:
+            initial_capital: Starting portfolio value (default 100000)
+            start_date: Backtest start date (YYYY-MM-DD), defaults to 3 years ago
+            end_date: Backtest end date (YYYY-MM-DD), defaults to today
+            custom_allocations: Optional JSON string of {ticker: weight_percent} to override defaults
+
+        Returns:
+            Comprehensive backtest results with metrics, trades, SMA status, and rebalancing history
+
+        Examples:
+            run_all_weather_backtest(initial_capital=100000)
+            run_all_weather_backtest(start_date="2022-01-01", end_date="2025-12-31")
+        """
+        import json
+
+        from maverick_mcp.backtesting.strategies.all_weather import AllWeatherStrategy
+
+        # Parse custom allocations if provided
+        universe = None
+        if custom_allocations:
+            try:
+                alloc_dict = json.loads(custom_allocations)
+                universe = {
+                    ticker: {
+                        "name": ticker,
+                        "target_weight": weight,
+                        "category": "custom",
+                    }
+                    for ticker, weight in alloc_dict.items()
+                }
+            except json.JSONDecodeError:
+                return {"error": "Invalid custom_allocations JSON"}
+
+        strategy = (
+            AllWeatherStrategy(universe=universe) if universe else AllWeatherStrategy()
+        )
+
+        try:
+            results = await strategy.backtest(
+                initial_capital=initial_capital,
+                start_date=start_date,
+                end_date=end_date,
+            )
+            return convert_numpy_types(results)
+        except Exception as e:
+            logger.error(f"All-Weather backtest failed: {e}")
+            return {"error": f"All-Weather backtest failed: {str(e)}"}

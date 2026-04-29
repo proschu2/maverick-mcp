@@ -15,6 +15,7 @@ from .ml.ensemble import RiskAdjustedEnsemble
 from .ml.regime_aware import AdaptiveRegimeStrategy, MarketRegimeDetector
 from .parser import StrategyParser
 from .templates import STRATEGY_TEMPLATES
+from .all_weather import AllWeatherStrategy
 
 __all__ = [
     "Strategy",
@@ -32,4 +33,6 @@ __all__ = [
     "RiskAdjustedEnsemble",
     "MarketRegimeDetector",
     "AdaptiveRegimeStrategy",
+    # Portfolio strategies
+    "AllWeatherStrategy",
 ]

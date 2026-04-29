@@ -367,6 +367,11 @@ class VectorBTEngine(BatchProcessingMixin):
             return self._regime_aware_signals(data, parameters)
         elif strategy_type == "ensemble":
             return self._ensemble_signals(data, parameters)
+        elif strategy_type == "all_weather":
+            raise ValueError(
+                "All-Weather is a multi-asset portfolio strategy. "
+                "Use the 'run_all_weather_backtest' MCP tool instead."
+            )
         else:
             raise ValueError(f"Unknown strategy type: {strategy_type}")
 
